@@ -1,7 +1,9 @@
 import express from "express";
 import { MongoClient, ObjectId } from "mongodb";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import cors from "cors";
 import "dotenv/config";
+
 const app = express();
 const PORT = process.env.PORT || 8000;
 
@@ -20,13 +22,38 @@ export async function connectToMongoDB() {
 app.use(cors());
 app.use(express.json());
 
+const verifyToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  // console.log("Authorization Header:", authHeader);
+
+  if (!authHeader) {
+    return res.status(401).send({ msg: "Unauthorized!" });
+  }
+  const token = authHeader.split(" ")[1];
+  if (!token) {
+    return res.status(401).send({ msg: "Unauthorized!" });
+  }
+
+  const JWKS = createRemoteJWKSet(
+    new URL(`${process.env.CLIENT_URL}/api/auth/jwks`),
+  );
+
+  try {
+    const { payload } = await jwtVerify(token, JWKS);
+    // console.log("JWT Payload:", payload);
+    next();
+  } catch (error) {
+    return res.status(500).send({ msg: "Server Error!" });
+  }
+};
+
 const mongoClient = await connectToMongoDB();
 const db = mongoClient.db(process.env.DB_NAME || "studiospace");
 const studioCollection = db.collection("studios");
 const bookingCollection = db.collection("bookings");
 
 // Add a new studio to the database.
-app.post("/add-studio", async (req, res) => {
+app.post("/add-studio", verifyToken, async (req, res) => {
   const data = req.body;
   const result = await studioCollection.insertOne(data);
   res.send(result);
@@ -45,14 +72,14 @@ app.get("/featured-studios", async (req, res) => {
 });
 
 // Get all studio listings added by a specific owner using their email.
-app.get("/my-listings/:email", async (req, res) => {
+app.get("/my-listings/:email", verifyToken, async (req, res) => {
   const { email } = req.params;
   const result = await studioCollection.find({ ownerEmail: email }).toArray();
   res.send(result);
 });
 
 // Get a single studio's details by its ID.
-app.get("/studio/:id", async (req, res) => {
+app.get("/studio/:id", verifyToken, async (req, res) => {
   const { id } = req.params;
   const result = await studioCollection.findOne({
     _id: new ObjectId(id),
@@ -61,7 +88,7 @@ app.get("/studio/:id", async (req, res) => {
 });
 
 // Update a studio's information by its ID.
-app.patch("/studio/:id", async (req, res) => {
+app.patch("/studio/:id", verifyToken, async (req, res) => {
   const { id } = req.params;
   const data = req.body;
   const result = await studioCollection.updateOne(
@@ -72,7 +99,7 @@ app.patch("/studio/:id", async (req, res) => {
 });
 
 // Delete a studio from the database by its ID.
-app.delete("/studio/:id", async (req, res) => {
+app.delete("/studio/:id", verifyToken, async (req, res) => {
   const { id } = req.params;
   const result = await studioCollection.deleteOne({
     _id: new ObjectId(id),
@@ -81,7 +108,7 @@ app.delete("/studio/:id", async (req, res) => {
 });
 
 // Add a new booking to the database.
-app.post("/booking", async (req, res) => {
+app.post("/booking", verifyToken, async (req, res) => {
   const data = req.body;
   data.status = "Pending";
   const result = await bookingCollection.insertOne(data);
@@ -90,14 +117,14 @@ app.post("/booking", async (req, res) => {
 
 
 // Get all bookings made by a specific user using their email.
-app.get("/my-bookings/:email", async (req, res) => {
+app.get("/my-bookings/:email", verifyToken, async (req, res) => {
   const { email } = req.params;
   const result = await bookingCollection.find({ email: email }).toArray();
   res.send(result);
 });
 
 // Cancel a pending slot by PATCHing its status to "Cancelled".
-app.patch("/my-bookings/:id", async (req, res) => {
+app.patch("/my-bookings/:id", verifyToken, async (req, res) => {
   const { id } = req.params;
   const data = req.body;
   const result = await bookingCollection.updateOne(
@@ -108,7 +135,7 @@ app.patch("/my-bookings/:id", async (req, res) => {
 });
 
 // Confirm a booking by setting its status to "Confirmed".
-app.patch("/my-bookings/:id/confirm", async (req, res) => {
+app.patch("/my-bookings/:id/confirm", verifyToken, async (req, res) => {
   const { id } = req.params;
   const data = { status: "Confirmed" };
   const result = await bookingCollection.updateOne(
@@ -119,7 +146,7 @@ app.patch("/my-bookings/:id/confirm", async (req, res) => {
 });
 
 // Delete a specific booking by its ID.
-app.delete("/my-bookings/:id", async (req, res) => {
+app.delete("/my-bookings/:id", verifyToken, async (req, res) => {
   const { id } = req.params;
   const result = await bookingCollection.deleteOne({ _id: new ObjectId(id) });
   res.send(result);
