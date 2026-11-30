@@ -48,7 +48,7 @@ const verifyToken = async (req, res, next) => {
 };
 
 const mongoClient = await connectToMongoDB();
-const db = mongoClient.db(process.env.DB_NAME || "studiospace");
+const db = mongoClient.db(process.env.MONGODB_DB || "studiospace");
 const studioCollection = db.collection("studios");
 const bookingCollection = db.collection("bookings");
 
