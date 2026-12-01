@@ -2,6 +2,8 @@
 
 ## Live Website URL
 
+Live website: https://b14-a8-cat-harry-frontend.vercel.app/
+
 ## Project Overview
 
 StudioSpace Backend is the Express.js and MongoDB API for StudioSpace, a peer-to-peer platform for listing, discovering, and booking creative workspaces. It handles studio listings, booking requests, and their status lifecycle (pending, confirmed, cancelled).
